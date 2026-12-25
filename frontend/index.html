@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1020" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Spoken · 英语口语练习</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+
+    <!-- ==================== LOBBY / SETUP SCREEN ==================== -->
+    <section id="lobby-view" class="view view-active">
+      <header class="lobby-header">
+        <div class="brand">
+          <div class="brand-logo">🎙️</div>
+          <div>
+            <h1>Spoken</h1>
+            <p class="subtitle">沉浸式英语口语练习</p>
+          </div>
+        </div>
+        <button id="btn-open-tips" class="icon-btn" title="使用提示" aria-label="使用提示">?</button>
+      </header>
+
+      <main class="lobby-scroll">
+        <!-- Engine selector -->
+        <div class="section-block">
+          <div class="section-label">
+            <span>选择对话引擎</span>
+            <span class="hint-text">支持随时切换</span>
+          </div>
+          <div id="engine-cards" class="engine-grid">
+            <!-- Populated by app.js -->
+          </div>
+        </div>
+
+        <!-- Continuous mode toggle -->
+        <div class="section-block card-row">
+          <div class="card-row-text">
+            <div class="card-row-title">持续对话模式（沉浸免点击）</div>
+            <div class="card-row-desc">进入后自动开聊、自动听写与播报，无需每轮手点</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="toggle-continuous" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <!-- Difficulty -->
+        <div class="section-block">
+          <div class="section-label"><span>英语口语难度</span></div>
+          <div id="difficulty-pills" class="pill-group">
+            <!-- Populated by app.js -->
+          </div>
+        </div>
+
+        <!-- Scenario selector -->
+        <div class="section-block">
+          <div class="section-label"><span>选择对话场景</span></div>
+          <div id="scenario-grid" class="scenario-grid">
+            <!-- Populated by app.js -->
+          </div>
+          <div class="custom-scene-wrap">
+            <textarea
+              id="custom-scenario-input"
+              rows="2"
+              placeholder="可选：补充场景细节或自定义角色（例如：我在机场值机行李超重，想和地勤沟通解决）"
+            ></textarea>
+          </div>
+        </div>
+
+        <!-- Coach engine preference -->
+        <div class="section-block">
+          <div class="section-label">
+            <span>表达润色私教引擎</span>
+            <span class="hint-text">选中发言后调用</span>
+          </div>
+          <div id="coach-pills" class="pill-group">
+            <button type="button" class="pill active" data-coach="deepseek">DeepSeek</button>
+            <button type="button" class="pill" data-coach="qwen">通义千问</button>
+            <button type="button" class="pill" data-coach="gemini">Gemini</button>
+          </div>
+        </div>
+      </main>
+
+      <footer class="lobby-footer">
+        <button id="btn-start-session" class="primary-cta">
+          <span class="cta-icon">🎙️</span>
+          <span>开始沉浸式英语对话</span>
+        </button>
+      </footer>
+    </section>
+
+    <!-- ==================== CONVERSATION SCREEN ==================== -->
+    <section id="chat-view" class="view">
+      <header class="chat-header">
+        <button id="btn-end-session" class="icon-btn" aria-label="结束并返回">←</button>
+        <div class="chat-title-wrap">
+          <div id="chat-scenario-title" class="chat-title">日常闲聊</div>
+          <div class="chat-meta">
+            <span id="status-dot" class="status-dot connecting"></span>
+            <span id="chat-engine-badge">Gemini Live</span>
+            <span>·</span>
+            <span id="chat-status-text">连接中...</span>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button id="btn-toggle-blind" class="icon-btn" title="切换隐藏AI字幕（盲听）" aria-label="盲听模式">👁️</button>
+          <button id="btn-toggle-text-bar" class="icon-btn" title="文字输入" aria-label="文字输入">⌨️</button>
+        </div>
+      </header>
+
+      <!-- Transcript stream -->
+      <main id="transcript-list" class="transcript-list">
+        <div class="empty-hint">对话即将开始，你可以随时点击任意气泡复读或优化表达</div>
+      </main>
+
+      <!-- Optional text input fallback bar -->
+      <div id="text-input-bar" class="text-input-bar hidden">
+        <input
+          id="text-message-input"
+          type="text"
+          placeholder="输入英文消息发送（或在安静场合备用）..."
+          autocomplete="off"
+        />
+        <button id="btn-send-text" class="send-btn">发送</button>
+      </div>
+
+      <!-- One-handed thumb controls -->
+      <footer class="chat-dock">
+        <div class="wave-bar-wrap">
+          <div id="voice-wave" class="voice-wave">
+            <span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <div id="dock-hint" class="dock-hint">持续对话中 · 请直接开口说英语</div>
+        </div>
+
+        <div class="thumb-controls">
+          <button id="btn-quick-repeat" class="side-action-btn" title="复读 AI 上一句">
+            <span class="btn-emoji">🔁</span>
+            <span class="btn-label">复读跟读</span>
+          </button>
+
+          <button id="btn-main-mic" class="main-mic-btn listening" aria-label="暂停或继续对话">
+            <span id="main-mic-icon">🎙️</span>
+          </button>
+
+          <button id="btn-quick-polish" class="side-action-btn" title="优化我刚说的话">
+            <span class="btn-emoji">✨</span>
+            <span class="btn-label">优化表达</span>
+          </button>
+        </div>
+      </footer>
+    </section>
+
+    <!-- ==================== REPEAT / SHADOWING SHEET ==================== -->
+    <div id="repeat-sheet-backdrop" class="sheet-backdrop hidden">
+      <div class="bottom-sheet" role="dialog" aria-label="复读与跟读练习">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <h3>🔁 跟读与发音练习</h3>
+          <button id="btn-close-repeat" class="icon-btn small">✕</button>
+        </div>
+        <div id="repeat-target-text" class="quote-box"></div>
+        <div class="repeat-actions">
+          <button id="btn-repeat-normal" class="action-card">
+            <span class="ac-icon">🔊</span>
+            <div>
+              <div class="ac-title">原速清晰复读 (1.0x)</div>
+              <div class="ac-desc">再听一遍自然语速与语调</div>
+            </div>
+          </button>
+          <button id="btn-repeat-slow" class="action-card">
+            <span class="ac-icon">🐢</span>
+            <div>
+              <div class="ac-title">慢速拆分跟读 (0.75x)</div>
+              <div class="ac-desc">放慢语速听清连读与重音</div>
+            </div>
+          </button>
+          <button id="btn-repeat-shadow-ai" class="action-card highlight">
+            <span class="ac-icon">🎯</span>
+            <div>
+              <div class="ac-title">让 AI 慢读并听我跟读纠音</div>
+              <div class="ac-desc">对方放慢念一遍后，你立刻跟读，AI 会给出简短发音点评</div>
+            </div>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== POLISH / COACH SHEET ==================== -->
+    <div id="polish-sheet-backdrop" class="sheet-backdrop hidden">
+      <div class="bottom-sheet tall" role="dialog" aria-label="地道表达优化">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <h3>✨ 语义理解与地道改写</h3>
+          <div class="sheet-header-right">
+            <select id="sheet-coach-select" class="mini-select" aria-label="切换私教引擎">
+              <option value="deepseek">DeepSeek</option>
+              <option value="qwen">通义千问</option>
+              <option value="gemini">Gemini</option>
+            </select>
+            <button id="btn-close-polish" class="icon-btn small">✕</button>
+          </div>
+        </div>
+
+        <div class="sheet-body">
+          <div class="polish-original-label">你刚才说的话：</div>
+          <div id="polish-original-text" class="quote-box user"></div>
+
+          <div id="polish-loading" class="polish-loading hidden">
+            <div class="spinner"></div>
+            <span>AI 私教正在理解语义并提炼地道表达...</span>
+          </div>
+
+          <div id="polish-error" class="polish-error hidden"></div>
+
+          <div id="polish-result" class="polish-result hidden">
+            <div class="intent-card">
+              <div class="result-badge">语义理解</div>
+              <p id="polish-intent-zh"></p>
+            </div>
+
+            <div class="rewrite-card natural">
+              <div class="rewrite-top">
+                <span class="result-badge green">更地道口语 · Natural</span>
+                <div class="mini-audio-btns">
+                  <button type="button" class="mini-play-btn" data-target="natural" data-speed="1.0">▶ 1.0x</button>
+                  <button type="button" class="mini-play-btn" data-target="natural" data-speed="0.78">🐢 慢速</button>
+                </div>
+              </div>
+              <p id="polish-natural-en" class="rewrite-en"></p>
+              <p id="polish-natural-note" class="rewrite-note"></p>
+            </div>
+
+            <div class="rewrite-card standard">
+              <div class="rewrite-top">
+                <span class="result-badge blue">更标准得体 · Standard</span>
+                <div class="mini-audio-btns">
+                  <button type="button" class="mini-play-btn" data-target="standard" data-speed="1.0">▶ 1.0x</button>
+                  <button type="button" class="mini-play-btn" data-target="standard" data-speed="0.78">🐢 慢速</button>
+                </div>
+              </div>
+              <p id="polish-standard-en" class="rewrite-en"></p>
+              <p id="polish-standard-note" class="rewrite-note"></p>
+            </div>
+
+            <div class="tips-card">
+              <div class="result-badge purple">私教点拨</div>
+              <ul id="polish-tips-list"></ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== QUICK HELP MODAL ==================== -->
+    <div id="tips-backdrop" class="sheet-backdrop hidden">
+      <div class="bottom-sheet" role="dialog" aria-label="使用说明">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <h3>📱 安卓手机练习小贴士</h3>
+          <button id="btn-close-tips" class="icon-btn small">✕</button>
+        </div>
+        <div class="help-list">
+          <p><strong>1. 添加到主屏幕</strong>：在 Chrome 右上角菜单点击「添加到主屏幕」，即可全屏像 App 一样使用。</p>
+          <p><strong>2. 推荐佩戴耳机</strong>：持续对话模式下戴耳机能彻底避免外放回声误触发，体验最沉浸。</p>
+          <p><strong>3. 对话中随时交互</strong>：点任意 AI 气泡可复读/慢速跟读/纠音；点自己任意气泡可让 DeepSeek 帮你想更地道的说法。</p>
+          <p><strong>4. 三引擎特点</strong>：Gemini 与通义千问为原生实时语音（直接听原声发音）；DeepSeek 为文本对话 + 神经语音合成（需浏览器语音识别支持）。</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast banner -->
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>

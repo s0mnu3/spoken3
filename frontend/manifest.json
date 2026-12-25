@@ -1,0 +1,18 @@
+{
+  "name": "Spoken · AI 英语口语练习",
+  "short_name": "Spoken",
+  "description": "沉浸式英语口语练习助手（支持 Gemini / 通义千问 / DeepSeek）",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1020",
+  "theme_color": "#0b1020",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
